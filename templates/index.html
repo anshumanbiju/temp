@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Sensor Dashboard</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #28a745;
+            --background-color: #f4f7f6;
+            --card-background: #ffffff;
+            --text-color: #333;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--background-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--card-background);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 30px;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .data-card {
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            transition: 0.3s;
+        }
+
+        .data-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow);
+        }
+
+        .card-icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            color: #666;
+            font-size: 1em;
+        }
+
+        .card-value {
+            font-size: 2.2em;
+            font-weight: 700;
+        }
+
+        .temp-card .card-icon { color: #dc3545; }
+        .hum-card .card-icon { color: #17a2b8; }
+        .co-card .card-icon { color: #ffc107; }
+        .air-card .card-icon { color: #28a745; }
+
+        .live-data {
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { opacity: 1; box-shadow: 0 0 10px rgba(0, 123, 255, 0.5); }
+            to { opacity: 0.8; box-shadow: none; }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard-container">
+    <h1>🏡 Environmental Sensor Readings</h1>
+
+    <div class="data-grid">
+        <div class="data-card temp-card">
+            <div class="card-icon">🌡️</div>
+            <div class="card-title">Temperature</div>
+            <div class="card-value" id="tempValue">-- °C</div>
+        </div>
+
+        <div class="data-card hum-card">
+            <div class="card-icon">💧</div>
+            <div class="card-title">Humidity</div>
+            <div class="card-value" id="humValue">-- %</div>
+        </div>
+
+        <div class="data-card co-card">
+            <div class="card-icon">💨</div>
+            <div class="card-title">CO (MQ7)</div>
+            <div class="card-value" id="coValue">-- ppm</div>
+        </div>
+
+        <div class="data-card air-card">
+            <div class="card-icon">🍃</div>
+            <div class="card-title">Air Quality (MQ135)</div>
+            <div class="card-value" id="airQualityValue"></div>
+        </div>
+    </div>
+
+    <blockquote style="margin-top: 30px; text-align: center;">
+        Last Updated: <span id="lastUpdated">Waiting for data...</span>
+    </blockquote>
+</div>
+
+<script>
+function fetchSensorData() {
+    // Fetch data from the Flask endpoint
+    fetch('/data') 
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok: ' + response.statusText);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.temp !== undefined) {
+                // 1. Update values and format them (using toFixed for presentation)
+                document.getElementById('tempValue').textContent = parseFloat(data.temp).toFixed(2) + ' °C';
+                document.getElementById('humValue').textContent = parseFloat(data.hum).toFixed(2) + ' %';
+                document.getElementById('coValue').textContent = parseFloat(data.co).toFixed(4) + ' ppm';
+                document.getElementById('airQualityValue').textContent = data.air + ' A/D';
+                
+                document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+
+                // 2. Trigger the pulse animation
+                document.querySelectorAll('.data-card').forEach(card => {
+                    card.classList.add('live-data');
+                    setTimeout(() => card.classList.remove('live-data'), 1500);
+                });
+            }
+        })
+        .catch(err => {
+            console.error("Connection or Data Parsing error:", err);
+            document.getElementById('lastUpdated').textContent = "ERROR: See Console";
+        });
+}
+
+// 3. Set up the polling interval (2000ms matches Arduino's delay)
+setInterval(fetchSensorData, 2000); 
+
+// Initial call
+fetchSensorData();
+</script>
+
+</body>
+</html>
